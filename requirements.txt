@@ -1,0 +1,22 @@
+# FastAPI: High-performance async Python web framework with automatic Swagger/OpenAPI docs
+fastapi>=0.115.0,<1.0.0
+# Uvicorn: Lightning-fast ASGI server for running FastAPI asynchronously on macOS/Linux
+uvicorn[standard]>=0.32.0,<1.0.0
+# Pydantic v2: Rust-accelerated data validation and strict JSON Schema generation
+pydantic>=2.10.0,<3.0.0
+# Pydantic Settings: Strongly-typed configuration loader reading environment variables and `.env`
+pydantic-settings>=2.6.0,<3.0.0
+# LangChain Core: Standard message classes (SystemMessage/HumanMessage) and Runnable abstractions
+langchain-core>=1.0.0
+# LangChain Google GenAI (v4.6+): Unified google-genai SDK integration supporting native json_schema & usage_metadata
+langchain-google-genai>=4.6.0
+# LangGraph (v1.3+): Stateful cyclic graph engine with dynamic Send API Map-Reduce and live node streaming
+langgraph>=1.3.0
+# Tenacity: Production async retry framework with exponential backoff and random jitter
+tenacity>=9.0.0,<10.0.0
+# Cachetools: Memory-bounded LRU/TTL caches preventing RAM leaks under sustained traffic
+cachetools>=5.5.0,<7.0.0
+# HTTPX: Async HTTP client used by FastAPI's TestClient for automated testing
+httpx>=0.28.0,<1.0.0
+# Pytest: Industry-standard Python test runner
+pytest>=8.3.0,<10.0.0

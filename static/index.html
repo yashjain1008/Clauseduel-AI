@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClauseDuel AI — Contract Risk Reviewer</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #15803d;
+      --ok-dot: #16a34a;
+
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #b45309;
+      --warn-dot: #d97706;
+
+      --high-bg: #fff7ed;
+      --high-border: #fed7aa;
+      --high-text: #c2410c;
+      --high-dot: #ea580c;
+
+      --crit-bg: #fef2f2;
+      --crit-border: #fecaca;
+      --crit-text: #b91c1c;
+      --crit-dot: #dc2626;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font: inherit; color: inherit; }
+
+    .hidden { display: none !important; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Layout Shell */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 1px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-pill.ready { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .status-pill.ready .status-dot { background: var(--ok-dot); }
+    .status-pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .status-pill.warn .status-dot { background: var(--warn-dot); }
+    .status-pill.error { background: var(--crit-bg); border-color: var(--crit-border); color: var(--crit-text); }
+    .status-pill.error .status-dot { background: var(--crit-dot); }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 24px 64px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .container { padding: 16px 16px 48px; }
+      .topbar-inner { padding: 12px 16px; }
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .card-body { padding: 20px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    .tab-btn:focus-visible,
+    .stance-btn:focus-visible,
+    .filter-chip:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-danger-outline {
+      background: var(--surface);
+      border-color: var(--crit-border);
+      color: var(--crit-text);
+    }
+
+    .btn-danger-outline:hover { background: var(--crit-bg); }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.77rem;
+      font-weight: 550;
+    }
+
+    /* Form Controls */
+    .sample-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sample-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-right: 2px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .field-row { grid-template-columns: 1fr; gap: 14px; }
+    }
+
+    label, .label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .label-hint {
+      font-weight: 400;
+      color: var(--text-muted);
+      font-size: 0.73rem;
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 8px 11px;
+      font-size: 0.87rem;
+      color: var(--text);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    input[type="text"]:hover,
+    select:hover,
+    textarea:hover { border-color: #94a3b8; }
+
+    input[aria-invalid="true"],
+    textarea[aria-invalid="true"] {
+      border-color: var(--crit-dot);
+      background: #fffafa;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 210px;
+      max-height: 520px;
+      line-height: 1.5;
+    }
+
+    /* Segmented Tone Control */
+    .stance-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .stance-btn {
+      border: 0;
+      background: transparent;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.79rem;
+      font-weight: 550;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+      text-align: center;
+    }
+
+    .stance-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .stance-desc {
+      margin: 5px 0 0;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .textarea-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .meta-ok { color: var(--ok-text); font-weight: 500; }
+    .meta-warn { color: var(--warn-text); font-weight: 500; }
+    .meta-err { color: var(--crit-text); font-weight: 500; }
+
+    .field-error {
+      margin: 4px 0 0;
+      font-size: 0.74rem;
+      color: var(--crit-text);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 18px;
+    }
+
+    .form-actions .btn-primary,
+    .form-actions .btn-danger-outline { flex: 1; }
+
+    .privacy-note {
+      margin: 12px 0 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .privacy-note svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* Right Column Stack */
+    .results-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Alert Banners */
+    .banner {
+      border-radius: var(--radius-md);
+      padding: 12px 15px;
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+
+    .banner svg { flex-shrink: 0; margin-top: 2px; }
+    .banner-body { min-width: 0; flex: 1; }
+    .banner-title { font-weight: 650; margin-bottom: 2px; }
+    .banner-list { margin: 4px 0 0; padding-left: 16px; }
+    .banner-list li { margin-bottom: 2px; }
+
+    .banner.error { background: var(--crit-bg); border-color: var(--crit-border); color: var(--crit-text); }
+    .banner.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .banner.info { background: var(--accent-soft); border-color: var(--accent-border); color: #1e40af; }
+
+    /* Empty State */
+    .empty-state {
+      padding: 44px 28px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 14px;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    .empty-desc {
+      margin: 0 auto 24px;
+      max-width: 440px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .steps-preview {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      text-align: left;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 640px) {
+      .steps-preview { grid-template-columns: 1fr; }
+    }
+
+    .step-preview-item {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+
+    .step-num {
+      display: flex !important;
+      justify-content: center !important;
+      align-items: center !important;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .step-preview-item strong {
+      display: block;
+      font-size: 0.82rem;
+      margin-bottom: 2px;
+    }
+
+    .step-preview-item span {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: block;
+    }
+
+    /* Live Progress Panel */
+    .progress-card {
+      padding: 16px 20px;
+    }
+
+    .progress-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .progress-heading {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--accent-border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .progress-timer {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .step-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 0.73rem;
+      font-weight: 550;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .step-chip span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .step-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .step-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .step-chip.active .step-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+
+    .step-chip.done {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .step-chip.done .step-dot { background: var(--ok-dot); }
+
+    .log-details {
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .log-details summary {
+      cursor: pointer;
+      font-size: 0.76rem;
+      font-weight: 550;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .log-details summary:hover { color: var(--text-secondary); }
+
+    .log-list {
+      margin-top: 8px;
+      max-height: 170px;
+      overflow-y: auto;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    .log-item {
+      padding: 2px 0;
+      word-break: break-word;
+    }
+
+    .log-item .log-time { color: var(--text-muted); }
+    .log-item.warn { color: var(--warn-text); }
+    .log-item.err { color: var(--crit-text); }
+
+    /* Summary Card */
+    .summary-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .summary-title {
+      margin: 0 0 2px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .summary-text {
+      margin: 0;
+      font-size: 0.91rem;
+      color: var(--text);
+      line-height: 1.55;
+      max-width: 72ch;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-low { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .badge-medium { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .badge-high { background: var(--high-bg); color: var(--high-text); border-color: var(--high-border); }
+    .badge-critical { background: var(--crit-bg); color: var(--crit-text); border-color: var(--crit-border); }
+    .badge-neutral { background: var(--surface-subtle); color: var(--text-secondary); border-color: var(--border); }
+    .badge-info { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.73rem;
+      font-weight: 550;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 1.35rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .meter {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      margin-top: 7px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.35s ease;
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px 0;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 10px 14px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-count {
+      font-size: 0.71rem;
+      font-weight: 650;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tab-btn[aria-selected="true"] .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Filter Chips */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.75rem;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .filter-chip:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .filter-chip[aria-pressed="true"] {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+
+    .diff-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: -1px;
+    }
+
+    /* Clause Cards */
+    .clause-list { display: flex; flex-direction: column; gap: 14px; }
+
+    .clause-card {
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 16px;
+    }
+
+    .clause-card.CRITICAL { border-left-color: var(--crit-dot); }
+    .clause-card.HIGH { border-left-color: var(--high-dot); }
+    .clause-card.MEDIUM { border-left-color: var(--warn-dot); }
+    .clause-card.LOW { border-left-color: var(--ok-dot); }
+
+    .clause-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .clause-title {
+      margin: 0;
+      font-size: 0.93rem;
+      font-weight: 650;
+      line-height: 1.3;
+    }
+
+    .clause-id {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 6px;
+    }
+
+    .clause-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .clause-risk {
+      margin: 0 0 12px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .diff-section {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .diff-header {
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .diff-body {
+      padding: 11px 12px;
+      background: var(--surface);
+      font-size: 0.85rem;
+      line-height: 1.7;
+      word-break: break-word;
+    }
+
+    .diff-del {
+      background: #fee2e2;
+      color: #991b1b;
+      text-decoration: line-through;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .diff-ins {
+      background: #dcfce7;
+      color: #166534;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .clause-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .clause-meta-grid { grid-template-columns: 1fr; }
+    }
+
+    .meta-block {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .meta-block strong {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .fair-terms-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      border-radius: var(--radius-md);
+      color: #14532d;
+    }
+
+    .fair-terms-box h4 {
+      margin: 0 0 6px;
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+
+    .fair-terms-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.82rem;
+    }
+
+    /* Email Tab */
+    .email-shell {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .email-head {
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .email-subject {
+      font-size: 0.85rem;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .email-subject span {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .email-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .email-body {
+      padding: 18px;
+      background: var(--surface);
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .walkaway-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--crit-bg);
+      border: 1px solid var(--crit-border);
+      color: #7f1d1d;
+    }
+
+    .walkaway-box h4 {
+      margin: 0 0 6px;
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+
+    .walkaway-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.83rem;
+    }
+
+    /* Review Trail Tab */
+    .trail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .trail-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: var(--surface);
+    }
+
+    .trail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .trail-title {
+      font-weight: 650;
+      font-size: 0.89rem;
+    }
+
+    .trail-section {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .trail-section ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    .draft-details {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+    }
+
+    .draft-details summary {
+      cursor: pointer;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+
+    .draft-preview {
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    /* Telemetry Footer */
+    .telemetry-card {
+      padding: 14px 18px;
+    }
+
+    .telemetry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .telemetry-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 8px;
+    }
+
+    .telemetry-bar-worker { background: var(--accent); transition: width 0.35s ease; }
+    .telemetry-bar-reasoning { background: #7c3aed; transition: width 0.35s ease; }
+
+    .telemetry-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .telemetry-disclaimer {
+      margin: 12px 0 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .req-id-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .req-id-btn:hover { background: var(--surface-subtle); color: var(--text); }
+
+    .empty-inline {
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+
+    .empty-inline.safe {
+      background: var(--ok-bg);
+      border-style: solid;
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 550;
+      box-shadow: var(--shadow-md);
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="9" y1="13" x2="15" y2="13"></line>
+            <line x1="9" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">ClauseDuel AI</h1>
+          <p class="brand-sub">Contract risk reviewer, verified redlines &amp; negotiation email assistant</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="apiStatusPill" class="status-pill" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="apiStatusText">Checking service…</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="workspace">
+      <!-- LEFT COLUMN: CONTRACT INPUT -->
+      <section class="card" aria-label="Contract input">
+        <div class="card-header">
+          <h2 class="card-title">Contract Details</h2>
+          <div class="sample-row">
+            <span class="sample-label">Try sample:</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSampleFreelance">Freelance MSA</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSampleLease">Lease</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSampleFair">Fair</button>
+          </div>
+        </div>
+
+        <form id="contractForm" class="card-body" novalidate>
+          <div class="field-row">
+            <div>
+              <label for="contract_title">
+                <span>Contract title</span>
+                <span class="label-hint">Optional</span>
+              </label>
+              <input
+                type="text"
+                id="contract_title"
+                maxlength="160"
+                value="Independent Contractor Agreement"
+                placeholder="e.g., Design Consulting MSA"
+              />
+              <p class="field-error hidden" id="err_contract_title"></p>
+            </div>
+
+            <div>
+              <label for="contract_type">Contract type</label>
+              <select id="contract_type">
+                <option value="FREELANCE_MSA">Freelance / Consulting MSA</option>
+                <option value="APARTMENT_LEASE">Apartment Lease</option>
+                <option value="EMPLOYMENT_OFFER_NDA">Employment Offer / NDA</option>
+                <option value="SAAS_VENDOR_AGREEMENT">SaaS Vendor Agreement</option>
+                <option value="GENERAL_CONTRACT">General Contract</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label for="user_role">Your role</label>
+              <input
+                type="text"
+                id="user_role"
+                maxlength="120"
+                value="Freelance AI Engineer"
+                placeholder="e.g., Tenant, Contractor, Buyer"
+              />
+              <p class="field-error hidden" id="err_user_role"></p>
+            </div>
+
+            <div>
+              <label for="jurisdiction">
+                <span>Jurisdiction</span>
+                <span class="label-hint">Optional</span>
+              </label>
+              <input
+                type="text"
+                id="jurisdiction"
+                maxlength="120"
+                value="US / International Commercial Standard"
+                placeholder="e.g., California, UK, EU"
+              />
+              <p class="field-error hidden" id="err_jurisdiction"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" id="stanceLabel">Negotiation tone</span>
+            <div class="stance-group" role="group" aria-labelledby="stanceLabel">
+              <button type="button" class="stance-btn" data-stance="COLLABORATIVE" aria-pressed="false">Collaborative</button>
+              <button type="button" class="stance-btn" data-stance="FIRM" aria-pressed="true">Firm</button>
+              <button type="button" class="stance-btn" data-stance="HARDLINE" aria-pressed="false">Hardline</button>
+            </div>
+            <p class="stance-desc" id="stanceDesc">Direct, polite, and businesslike pushback on risky terms.</p>
+          </div>
+
+          <div class="field">
+            <label for="contract_text">
+              <span>Contract text *</span>
+              <span class="label-hint">Ctrl / ⌘ + Enter to run</span>
+            </label>
+            <textarea
+              id="contract_text"
+              maxlength="25000"
+              placeholder="Paste the full contract or specific clauses you want reviewed (minimum 80 characters)…"
+              aria-describedby="textMeta err_contract_text"
+            ></textarea>
+            <div class="textarea-meta" id="textMeta">
+              <span id="textStatus">Paste at least 80 characters of contract text.</span>
+              <span id="charCount">0 / 25,000</span>
+            </div>
+            <p class="field-error hidden" id="err_contract_text"></p>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="submitBtn">Analyze Contract</button>
+            <button type="button" class="btn btn-danger-outline hidden" id="cancelBtn">Cancel</button>
+            <button type="button" class="btn btn-secondary" id="clearBtn">Clear</button>
+          </div>
+
+          <p class="privacy-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>Emails, phone numbers, SSNs, and bank account info are automatically scrubbed before calling Gemini. Informational only, not legal advice.</span>
+          </p>
+        </form>
+      </section>
+
+      <!-- RIGHT COLUMN: PROGRESS & RESULTS -->
+      <section class="results-col" aria-label="Analysis results">
+        <!-- Error Banner -->
+        <div id="errorBanner" class="banner error hidden" role="alert" aria-live="assertive">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <div class="banner-body">
+            <div class="banner-title" id="errorTitle">Unable to complete analysis</div>
+            <div id="errorDetail"></div>
+          </div>
+        </div>
+
+        <!-- Live Progress Card -->
+        <div id="progressCard" class="card progress-card hidden" aria-live="polite">
+          <div class="progress-top">
+            <div class="progress-heading">
+              <span class="spinner" id="progressSpinner" aria-hidden="true"></span>
+              <span id="progressTitle">Analyzing contract…</span>
+            </div>
+            <span class="progress-timer" id="progressTimer">0.0s</span>
+          </div>
+
+          <div class="stepper" id="stepper" aria-label="Analysis stages">
+            <div class="step-chip" data-step="preprocess"><span class="step-dot"></span><span>Privacy</span></div>
+            <div class="step-chip" data-step="extract"><span class="step-dot"></span><span>Extract</span></div>
+            <div class="step-chip" data-step="audit"><span class="step-dot"></span><span>Audit</span></div>
+            <div class="step-chip" data-step="draft"><span class="step-dot"></span><span>Draft</span></div>
+            <div class="step-chip" data-step="critic"><span class="step-dot"></span><span>Review</span></div>
+          </div>
+
+          <details class="log-details" id="logDetails" open>
+            <summary id="logSummary">Live activity log</summary>
+            <div class="log-list" id="logList"></div>
+          </details>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="card empty-state">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </div>
+          <h2 class="empty-title">Review a contract before you sign</h2>
+          <p class="empty-desc">
+            Paste your agreement on the left — or pick a sample — to identify risky clauses, verify exact quotes, inspect suggested redlines, and draft a negotiation email.
+          </p>
+          <div class="steps-preview">
+            <div class="step-preview-item">
+              <span class="step-num">1</span>
+              <strong>Private by default</strong>
+              <span>Sensitive personal details are redacted and untrusted text is sandboxed.</span>
+            </div>
+            <div class="step-preview-item">
+              <span class="step-num">2</span>
+              <strong>Verified redlines</strong>
+              <span>Each quote is checked against your text with a word-level change diff.</span>
+            </div>
+            <div class="step-preview-item">
+              <span class="step-num">3</span>
+              <strong>Self-reviewed email</strong>
+              <span>A second reviewer checks tone and coverage before returning the draft.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Container -->
+        <div id="resultsContainer" class="results-col hidden">
+          <!-- Dynamic Security & Degraded Banners -->
+          <div id="bannersStack" class="results-col" style="gap: 10px;"></div>
+
+          <!-- Executive Summary & KPIs -->
+          <section class="card card-body" aria-label="Contract verdict summary">
+            <div class="summary-top">
+              <div style="min-width: 0; flex: 1;">
+                <p class="summary-title">Overall Assessment</p>
+                <p class="summary-text" id="execSummary"></p>
+              </div>
+              <span id="verdictBadge" class="badge"></span>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">Risk Score</div>
+                <div class="kpi-value" id="kpiRisk">--</div>
+                <div class="meter" aria-hidden="true"><div class="meter-fill" id="riskMeter"></div></div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Leverage</div>
+                <div class="kpi-value" id="kpiLeverage">--</div>
+                <div class="kpi-sub" id="kpiLeverageSub">Negotiability</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Clauses Flagged</div>
+                <div class="kpi-value" id="kpiClauses">--</div>
+                <div class="kpi-sub" id="kpiGroundedSub">--</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Draft Revisions</div>
+                <div class="kpi-value" id="kpiRevisions">--</div>
+                <div class="kpi-sub" id="kpiLatencySub">--</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tabbed Report Card -->
+          <section class="card" aria-label="Detailed report">
+            <div class="tabs-bar" role="tablist" aria-label="Report sections">
+              <button type="button" class="tab-btn" role="tab" id="tab-redlines" aria-selected="true" aria-controls="panel-redlines">
+                <span>Redlines</span>
+                <span class="tab-count" id="count-redlines">0</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" id="tab-email" aria-selected="false" aria-controls="panel-email" tabindex="-1">
+                <span>Negotiation Email</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" id="tab-trail" aria-selected="false" aria-controls="panel-trail" tabindex="-1">
+                <span>Review Trail</span>
+                <span class="tab-count" id="count-trail">0</span>
+              </button>
+            </div>
+
+            <!-- Tab 1: Redlines -->
+            <div class="card-body" id="panel-redlines" role="tabpanel" aria-labelledby="tab-redlines">
+              <div class="toolbar hidden" id="clauseToolbar">
+                <div class="filter-row" id="severityFilters" role="group" aria-label="Filter clauses by severity"></div>
+                <div class="diff-legend">
+                  <span><span class="legend-swatch" style="background:#fee2e2;border:1px solid #fecaca;"></span>Removed</span>
+                  <span><span class="legend-swatch" style="background:#dcfce7;border:1px solid #bbf7d0;"></span>Proposed</span>
+                </div>
+              </div>
+              <div id="clausesContainer" class="clause-list"></div>
+              <div id="fairTermsContainer"></div>
+            </div>
+
+            <!-- Tab 2: Negotiation Email -->
+            <div class="card-body hidden" id="panel-email" role="tabpanel" aria-labelledby="tab-email">
+              <div class="email-shell">
+                <div class="email-head">
+                  <div class="email-subject"><span>Subject:</span><strong id="emailSubjectText"></strong></div>
+                  <div class="email-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnCopySubject">Copy subject</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnCopyEmail">Copy email</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnDownloadEmail">Download .txt</button>
+                  </div>
+                </div>
+                <div class="email-body" id="emailBody"></div>
+              </div>
+              <div id="walkAwayContainer"></div>
+            </div>
+
+            <!-- Tab 3: Review Trail -->
+            <div class="card-body hidden" id="panel-trail" role="tabpanel" aria-labelledby="tab-trail">
+              <div id="trailContainer" class="trail-list"></div>
+            </div>
+          </section>
+
+          <!-- Usage Telemetry & Disclaimer -->
+          <footer class="card telemetry-card" aria-label="Usage details and disclaimer">
+            <div class="telemetry-top">
+              <strong style="color:var(--text);">Usage &amp; Model Efficiency</strong>
+              <span id="telemetryHeadline">--</span>
+            </div>
+            <div class="telemetry-bar" aria-hidden="true">
+              <div class="telemetry-bar-worker" id="workerShareBar" style="width:0%"></div>
+              <div class="telemetry-bar-reasoning" id="reasoningShareBar" style="width:0%"></div>
+            </div>
+            <div class="telemetry-legend" id="telemetryLegend"></div>
+            <div class="telemetry-disclaimer">
+              <span id="disclaimerText"></span>
+              <button type="button" class="req-id-btn" id="reqIdBtn" title="Copy request ID"></button>
+            </div>
+          </footer>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // SECURITY: Strictly uses `createElement` + `textContent` (never `innerHTML`) to prevent DOM XSS.
+
+      const MIN_CONTRACT_LEN = 80;
+      const MAX_CONTRACT_LEN = 25000;
+      const MIN_ALPHA_RATIO = 0.40;
+      const CONTROL_CHARS_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+
+      const STANCE_DESCRIPTIONS = {
+        COLLABORATIVE: "Warm, partnership-focused wording that keeps goodwill high.",
+        FIRM: "Direct, polite, and businesslike pushback on risky terms.",
+        HARDLINE: "Decisive, non-negotiable positioning on deal-breaker clauses.",
+      };
+
+      const VERDICT_META = {
+        LOW_RISK_READY_TO_SIGN: { label: "Low risk · Ready to sign", cls: "badge-low", color: "var(--ok-dot)" },
+        NEGOTIATE_BEFORE_SIGNING: { label: "Negotiate before signing", cls: "badge-medium", color: "var(--warn-dot)" },
+        HIGH_RISK_MAJOR_REDLINES: { label: "High risk · Major redlines", cls: "badge-high", color: "var(--high-dot)" },
+        WALK_AWAY_DANGEROUS_TERMS: { label: "Walk away · Dangerous terms", cls: "badge-critical", color: "var(--crit-dot)" },
+      };
+
+      const SEVERITY_META = {
+        CRITICAL: { label: "Critical", cls: "badge-critical" },
+        HIGH: { label: "High", cls: "badge-high" },
+        MEDIUM: { label: "Medium", cls: "badge-medium" },
+        LOW: { label: "Low", cls: "badge-low" },
+      };
+
+      const SAMPLES = {
+        freelance: {
+          title: "Apex Cloud Independent Contractor MSA",
+          type: "FREELANCE_MSA",
+          role: "Independent AI Software Consultant",
+          stance: "FIRM",
+          jurisdiction: "US / International Commercial Standard",
+          text:
+            "Section 3 (Payment Terms): Client shall pay undisputed invoices within ninety (90) days of receipt, and Client may withhold payment indefinitely if Client deems deliverables unsatisfactory in its sole subjective discretion.\n\n" +
+            "Section 5 (Intellectual Property): Contractor hereby assigns to Client all worldwide right, title, and interest in any software, ideas, tools, or inventions conceived or created by Contractor during the term of this Agreement, whether or not created using Client resources or during working hours.\n\n" +
+            "Section 8 (Indemnification & Liability): Contractor agrees to defend, indemnify, and hold harmless Client from any and all claims, damages, or indirect losses arising out of Contractor's services without any financial cap, while Client's total liability to Contractor shall never exceed $500.\n\n" +
+            "Section 11 (Non-Compete): For twenty-four (24) months following termination, Contractor shall not provide software or AI consulting services to any technology company worldwide. Contact billing@contractor-example.com or Account Number: 482910394812.",
+        },
+        lease: {
+          title: "Metro Heights 12-Month Residential Lease",
+          type: "APARTMENT_LEASE",
+          role: "Residential Tenant",
+          stance: "FIRM",
+          jurisdiction: "US Residential Lease Standard",
+          text:
+            "Clause 4 (Security Deposit): Tenant's $3,600 security deposit shall be automatically forfeited in full if Tenant fails to hire Landlord's affiliated cleaning vendor at $650 upon move-out, regardless of apartment condition.\n\n" +
+            "Clause 7 (Landlord Entry & Rent Adjustments): Landlord may enter the premises at any time without prior notice for inspections or showings, and may increase monthly rent by up to 15% mid-lease upon 14 days written notice.\n\n" +
+            "Clause 12 (Auto-Renewal): Unless Tenant delivers notarized cancellation notice exactly 90 days before lease expiration, this lease automatically renews for an additional 12-month term with a 3-month rent penalty for early exit.",
+        },
+        fair: {
+          title: "Mutual Balanced Consulting Agreement",
+          type: "FREELANCE_MSA",
+          role: "Independent Consultant",
+          stance: "COLLABORATIVE",
+          jurisdiction: "General Commercial Practice",
+          text:
+            "Section 1 (Payment): Client shall pay undisputed invoices within fifteen (15) days of receipt. Late undisputed balances accrue standard statutory interest.\n\n" +
+            "Section 2 (Intellectual Property): Upon full payment, Client owns the final project deliverables created specifically for Client. Consultant retains all pre-existing tools, templates, and unrelated side projects.\n\n" +
+            "Section 3 (Termination & Liability): Either party may terminate for convenience with thirty (30) days written notice, and each party's total liability is mutually capped at the fees paid under this Agreement over the prior twelve months.",
+        },
+      };
+
+      const STEP_ORDER = ["preprocess", "extract", "audit", "draft", "critic"];
+      const STAGE_TO_STEP = {
+        cache_hit: "critic",
+        preprocess: "preprocess",
+        extract_clauses: "extract",
+        audit_clause_worker: "audit",
+        worker_warning: "audit",
+        reduce_and_draft: "draft",
+        adversarial_critic: "critic",
+      };
+
+      // DOM refs
+      const $ = (id) => document.getElementById(id);
+      const form = $("contractForm");
+      const titleInput = $("contract_title");
+      const typeSelect = $("contract_type");
+      const roleInput = $("user_role");
+      const jurisdictionInput = $("jurisdiction");
+      const textInput = $("contract_text");
+      const submitBtn = $("submitBtn");
+      const cancelBtn = $("cancelBtn");
+      const clearBtn = $("clearBtn");
+      const stanceBtns = Array.from(document.querySelectorAll(".stance-btn"));
+      const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+
+      // State
+      let currentStance = "FIRM";
+      let activeController = null;
+      let timerInterval = null;
+      let streamStartedAt = 0;
+      let latestReport = null;
+      let selectedSeverity = "ALL";
+      let toastTimer = null;
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function clearEl(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function sanitizeText(raw) {
+        return String(raw || "").replace(CONTROL_CHARS_RE, "").trim();
+      }
+
+      function showToast(msg) {
+        const toast = $("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+      }
+
+      async function copyText(text, successMsg) {
+        if (!text) return;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error("Clipboard API unavailable");
+          }
+          showToast(successMsg);
+        } catch {
+          // Fallback for restricted/non-secure browser contexts
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand("copy");
+            showToast(successMsg);
+          } catch {
+            showToast("Copy blocked — please select and copy manually.");
+          } finally {
+            document.body.removeChild(ta);
+          }
+        }
+      }
+
+      function downloadTextFile(filename, content) {
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function safeFilename(raw) {
+        const clean = sanitizeText(raw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        return (clean || "negotiation-email").slice(0, 60) + ".txt";
+      }
+
+      // Service Readiness Check
+      async function checkReadiness() {
+        const pill = $("apiStatusPill");
+        const text = $("apiStatusText");
+        try {
+          const res = await fetch("/readyz", { cache: "no-store" });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.status === "ready") {
+            pill.className = "status-pill ready";
+            text.textContent = "Service ready";
+            pill.title = `Worker: ${data.worker_model || "?"} · Reasoning: ${data.reasoning_model || "?"}`;
+          } else {
+            pill.className = "status-pill warn";
+            text.textContent = data.reason || "API key missing";
+          }
+        } catch {
+          pill.className = "status-pill error";
+          text.textContent = "Server unreachable";
+        }
+      }
+
+      // Tone selector
+      function setStance(stance) {
+        currentStance = STANCE_DESCRIPTIONS[stance] ? stance : "FIRM";
+        stanceBtns.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.stance === currentStance));
+        });
+        $("stanceDesc").textContent = STANCE_DESCRIPTIONS[currentStance];
+      }
+
+      stanceBtns.forEach((btn) => {
+        btn.addEventListener("click", () => setStance(btn.dataset.stance));
+      });
+
+      // Validation helpers
+      function countLetters(str) {
+        let count = 0;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || /\p{L}/u.test(ch)) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      function setFieldError(id, inputEl, message) {
+        const errEl = $(id);
+        if (message) {
+          errEl.textContent = message;
+          errEl.classList.remove("hidden");
+          inputEl.setAttribute("aria-invalid", "true");
+        } else {
+          errEl.textContent = "";
+          errEl.classList.add("hidden");
+          inputEl.removeAttribute("aria-invalid");
+        }
+      }
+
+      function updateTextStats() {
+        const cleaned = sanitizeText(textInput.value);
+        const len = cleaned.length;
+        $("charCount").textContent = `${len.toLocaleString()} / ${MAX_CONTRACT_LEN.toLocaleString()}`;
+
+        const status = $("textStatus");
+        if (len === 0) {
+          status.className = "";
+          status.textContent = "Paste at least 80 characters of contract text.";
+        } else if (len < MIN_CONTRACT_LEN) {
+          status.className = "meta-warn";
+          status.textContent = `Add ${MIN_CONTRACT_LEN - len} more character(s).`;
+        } else if (len > MAX_CONTRACT_LEN) {
+          status.className = "meta-err";
+          status.textContent = `Exceeds maximum by ${(len - MAX_CONTRACT_LEN).toLocaleString()} characters.`;
+        } else if (countLetters(cleaned) / len < MIN_ALPHA_RATIO) {
+          status.className = "meta-err";
+          status.textContent = "Needs more readable words (at least 40% letters).";
+        } else {
+          status.className = "meta-ok";
+          status.textContent = "Ready to analyze";
+        }
+      }
+
+      function validateForm() {
+        const title = sanitizeText(titleInput.value);
+        const role = sanitizeText(roleInput.value);
+        const jurisdiction = sanitizeText(jurisdictionInput.value);
+        const contractText = sanitizeText(textInput.value);
+
+        let firstInvalid = null;
+
+        if (title.length === 1 || title.length > 160) {
+          setFieldError("err_contract_title", titleInput, "Leave blank or enter 2 to 160 characters.");
+          firstInvalid = firstInvalid || titleInput;
+        } else {
+          setFieldError("err_contract_title", titleInput, "");
+        }
+
+        if (role.length < 2 || role.length > 120) {
+          setFieldError("err_user_role", roleInput, "Enter 2 to 120 characters.");
+          firstInvalid = firstInvalid || roleInput;
+        } else {
+          setFieldError("err_user_role", roleInput, "");
+        }
+
+        if (jurisdiction.length === 1 || jurisdiction.length > 120) {
+          setFieldError("err_jurisdiction", jurisdictionInput, "Leave blank or enter 2 to 120 characters.");
+          firstInvalid = firstInvalid || jurisdictionInput;
+        } else {
+          setFieldError("err_jurisdiction", jurisdictionInput, "");
+        }
+
+        if (contractText.length < MIN_CONTRACT_LEN) {
+          setFieldError("err_contract_text", textInput, `Contract text must be at least ${MIN_CONTRACT_LEN} characters.`);
+          firstInvalid = firstInvalid || textInput;
+        } else if (contractText.length > MAX_CONTRACT_LEN) {
+          setFieldError("err_contract_text", textInput, `Contract text cannot exceed ${MAX_CONTRACT_LEN.toLocaleString()} characters.`);
+          firstInvalid = firstInvalid || textInput;
+        } else if (countLetters(contractText) / contractText.length < MIN_ALPHA_RATIO) {
+          setFieldError("err_contract_text", textInput, "Please provide meaningful contract language (at least 40% letters).");
+          firstInvalid = firstInvalid || textInput;
+        } else {
+          setFieldError("err_contract_text", textInput, "");
+        }
+
+        if (firstInvalid) {
+          firstInvalid.focus();
+          return null;
+        }
+
+        const payload = {
+          contract_type: typeSelect.value,
+          user_role: role,
+          negotiation_stance: currentStance,
+          contract_text: contractText,
+        };
+        if (title) payload.contract_title = title;
+        if (jurisdiction) payload.jurisdiction = jurisdiction;
+        return payload;
+      }
+
+      // Live validation updates
+      titleInput.addEventListener("input", () => setFieldError("err_contract_title", titleInput, ""));
+      roleInput.addEventListener("input", () => setFieldError("err_user_role", roleInput, ""));
+      jurisdictionInput.addEventListener("input", () => setFieldError("err_jurisdiction", jurisdictionInput, ""));
+      textInput.addEventListener("input", () => {
+        updateTextStats();
+        setFieldError("err_contract_text", textInput, "");
+      });
+
+      // Ctrl/Cmd + Enter shortcut inside textarea
+      textInput.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !activeController) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      // Error formatting (handles FastAPI 422 arrays, 429 Retry-After, 500 error key, etc.)
+      function formatHttpError(status, body, retryAfterHeader) {
+        if (status === 429) {
+          const wait = retryAfterHeader || "";
+          return {
+            title: "Too many requests",
+            detail: body && typeof body.detail === "string"
+              ? body.detail
+              : `Rate limit reached. Please retry${wait ? ` in ${wait}s` : " shortly"}.`,
+          };
+        }
+        if (status === 422 && body && Array.isArray(body.detail)) {
+          const msgs = body.detail.map((item) => {
+            const loc = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "input";
+            const msg = String(item.msg || "Invalid value").replace(/^Value error,\s*/i, "");
+            return `${String(loc).replaceAll("_", " ")}: ${msg}`;
+          });
+          return {
+            title: "Please check your input",
+            detail: msgs.join(" · "),
+          };
+        }
+        if (status === 503) {
+          return {
+            title: "Service temporarily unavailable",
+            detail: (body && (body.detail || body.error)) || "The AI service is unavailable or not configured yet.",
+          };
+        }
+        if (status === 502) {
+          return {
+            title: "Upstream AI error",
+            detail: (body && (body.detail || body.error)) || "All clause checks failed upstream. Verify your API key and quota.",
+          };
+        }
+        return {
+          title: `Request failed (HTTP ${status})`,
+          detail: (body && (typeof body.detail === "string" ? body.detail : body.error)) || "Please retry in a moment.",
+        };
+      }
+
+      function showError(title, detail) {
+        $("errorTitle").textContent = title;
+        $("errorDetail").textContent = detail;
+        $("errorBanner").classList.remove("hidden");
+      }
+
+      function hideError() {
+        $("errorBanner").classList.add("hidden");
+      }
+
+      // Progress & Stepper helpers
+      function resetStepper() {
+        document.querySelectorAll(".step-chip").forEach((chip) => {
+          chip.classList.remove("active", "done");
+        });
+      }
+
+      function markStep(stageName) {
+        const key = STAGE_TO_STEP[stageName];
+        if (!key) return;
+        if (stageName === "cache_hit") {
+          document.querySelectorAll(".step-chip").forEach((chip) => {
+            chip.classList.remove("active");
+            chip.classList.add("done");
+          });
+          return;
+        }
+        const targetIdx = STEP_ORDER.indexOf(key);
+        document.querySelectorAll(".step-chip").forEach((chip) => {
+          const idx = STEP_ORDER.indexOf(chip.dataset.step);
+          chip.classList.remove("active", "done");
+          if (idx < targetIdx) chip.classList.add("done");
+          else if (idx === targetIdx) chip.classList.add("active");
+        });
+      }
+
+      function completeAllSteps() {
+        document.querySelectorAll(".step-chip").forEach((chip) => {
+          chip.classList.remove("active");
+          chip.classList.add("done");
+        });
+      }
+
+      function appendLog(tag, message, kind) {
+        const list = $("logList");
+        const row = el("div", "log-item" + (kind ? ` ${kind}` : ""));
+        const time = new Date().toLocaleTimeString([], { hour12: false });
+        row.appendChild(el("span", "log-time", `[${time}] `));
+        row.appendChild(el("strong", "", `${tag}: `));
+        row.appendChild(document.createTextNode(message));
+        list.appendChild(row);
+        list.scrollTop = list.scrollHeight;
+      }
+
+      function startTimer() {
+        stopTimer();
+        streamStartedAt = performance.now();
+        $("progressTimer").textContent = "0.0s";
+        timerInterval = setInterval(() => {
+          const sec = (performance.now() - streamStartedAt) / 1000;
+          $("progressTimer").textContent = `${sec.toFixed(1)}s`;
+        }, 100);
+      }
+
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function setRunningUI(isRunning) {
+        submitBtn.disabled = isRunning;
+        submitBtn.textContent = isRunning ? "Analyzing…" : "Analyze Contract";
+        cancelBtn.classList.toggle("hidden", !isRunning);
+      }
+
+      // Tabs (with keyboard navigation)
+      function activateTab(tabName) {
+        const names = ["redlines", "email", "trail"];
+        names.forEach((name) => {
+          const btn = $(`tab-${name}`);
+          const panel = $(`panel-${name}`);
+          const active = name === tabName;
+          btn.setAttribute("aria-selected", String(active));
+          btn.setAttribute("tabindex", active ? "0" : "-1");
+          panel.classList.toggle("hidden", !active);
+        });
+      }
+
+      tabBtns.forEach((btn, idx) => {
+        const name = btn.id.replace("tab-", "");
+        btn.addEventListener("click", () => activateTab(name));
+        btn.addEventListener("keydown", (e) => {
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabBtns.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            tabBtns[nextIdx].focus();
+            activateTab(tabBtns[nextIdx].id.replace("tab-", ""));
+          }
+        });
+      });
+
+      // Render Helpers
+      function renderBanners(data) {
+        const stack = $("bannersStack");
+        clearEl(stack);
+
+        const meta = data.metadata || {};
+        if (meta.degraded) {
+          const banner = el("div", "banner warn");
+          banner.setAttribute("role", "status");
+          const body = el("div", "banner-body");
+          body.appendChild(el("div", "banner-title", "Partial audit — one or more clause checks timed out or failed"));
+          const errs = Array.isArray(meta.worker_errors) ? meta.worker_errors : [];
+          if (errs.length) {
+            const ul = el("ul", "banner-list");
+            errs.forEach((e) => ul.appendChild(el("li", "", e)));
+            body.appendChild(ul);
+          } else {
+            body.appendChild(el("div", "", "Remaining clauses were still audited. Retry for a complete run."));
+          }
+          banner.appendChild(body);
+          stack.appendChild(banner);
+        }
+
+        const notices = Array.isArray(data.security_notices) ? data.security_notices : [];
+        if (notices.length) {
+          const hasInjection = notices.some((n) => /injection/i.test(n));
+          const banner = el("div", `banner ${hasInjection ? "warn" : "info"}`);
+          banner.setAttribute("role", "status");
+          const body = el("div", "banner-body");
+          body.appendChild(el("div", "banner-title", hasInjection ? "Privacy & security notices" : "Privacy protection applied"));
+          if (notices.length === 1) {
+            body.appendChild(el("div", "", notices[0]));
+          } else {
+            const ul = el("ul", "banner-list");
+            notices.forEach((n) => ul.appendChild(el("li", "", n)));
+            body.appendChild(ul);
+          }
+          banner.appendChild(body);
+          stack.appendChild(banner);
+        }
+      }
+
+      function renderClauses(clauses) {
+        const toolbar = $("clauseToolbar");
+        const filterRow = $("severityFilters");
+        const container = $("clausesContainer");
+        clearEl(filterRow);
+        clearEl(container);
+
+        if (!clauses.length) {
+          toolbar.classList.add("hidden");
+          container.appendChild(
+            el("div", "empty-inline safe", "No risky or one-sided clauses were found. The contract terms appear balanced.")
+          );
+          return;
+        }
+
+        toolbar.classList.remove("hidden");
+        const counts = { ALL: clauses.length, CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+        clauses.forEach((c) => {
+          if (counts[c.severity] !== undefined) counts[c.severity]++;
+        });
+
+        const filterDefs = [
+          { key: "ALL", label: `All (${counts.ALL})` },
+          { key: "CRITICAL", label: `Critical (${counts.CRITICAL})` },
+          { key: "HIGH", label: `High (${counts.HIGH})` },
+          { key: "MEDIUM", label: `Medium (${counts.MEDIUM})` },
+          { key: "LOW", label: `Low (${counts.LOW})` },
+        ];
+
+        filterDefs.forEach(({ key, label }) => {
+          if (key !== "ALL" && counts[key] === 0) return;
+          const chip = el("button", "filter-chip", label);
+          chip.type = "button";
+          chip.setAttribute("aria-pressed", String(selectedSeverity === key));
+          chip.addEventListener("click", () => {
+            selectedSeverity = key;
+            renderClauses(clauses);
+          });
+          filterRow.appendChild(chip);
+        });
+
+        const visible = selectedSeverity === "ALL"
+          ? clauses
+          : clauses.filter((c) => c.severity === selectedSeverity);
+
+        if (!visible.length) {
+          container.appendChild(el("div", "empty-inline", "No clauses match this severity filter."));
+          return;
+        }
+
+        visible.forEach((c) => {
+          const card = el("article", `clause-card ${c.severity}`);
+
+          const head = el("div", "clause-head");
+          const title = el("h3", "clause-title");
+          title.appendChild(el("span", "clause-id", c.clause_id));
+          title.appendChild(document.createTextNode(c.clause_title));
+
+          const badges = el("div", "clause-badges");
+          const sev = SEVERITY_META[c.severity] || { label: c.severity, cls: "badge-neutral" };
+          badges.appendChild(el("span", `badge ${sev.cls}`, sev.label));
+          if (c.is_deal_breaker) {
+            badges.appendChild(el("span", "badge badge-critical", "Deal-breaker"));
+          }
+          const simPct = Math.round((Number(c.grounding_similarity) || 0) * 100);
+          badges.appendChild(
+            el(
+              "span",
+              `badge ${c.quote_grounded ? "badge-low" : "badge-medium"}`,
+              c.quote_grounded ? `Verified ${simPct}%` : `Unverified ${simPct}%`
+            )
+          );
+          if (typeof c.confidence === "number") {
+            badges.appendChild(el("span", "badge badge-neutral", `${Math.round(c.confidence * 100)}% conf.`));
+          }
+          head.append(title, badges);
+
+          const risk = el("p", "clause-risk", c.risk_explanation);
+
+          // Word-level diff section
+          const diffSection = el("div", "diff-section");
+          const diffHeader = el("div", "diff-header");
+          diffHeader.appendChild(el("span", "", "Suggested redline"));
+          const copyBtn = el("button", "btn btn-secondary btn-sm", "Copy wording");
+          copyBtn.type = "button";
+          copyBtn.addEventListener("click", () => copyText(c.proposed_redline, `Copied ${c.clause_id} redline`));
+          diffHeader.appendChild(copyBtn);
+
+          const diffBody = el("div", "diff-body");
+          const segments = Array.isArray(c.word_diff) ? c.word_diff : [];
+          if (segments.length) {
+            segments.forEach((seg, i) => {
+              const span = el("span", seg.op === "delete" ? "diff-del" : seg.op === "insert" ? "diff-ins" : "");
+              span.textContent = seg.text;
+              diffBody.appendChild(span);
+              if (i < segments.length - 1) diffBody.appendChild(document.createTextNode(" "));
+            });
+          } else {
+            diffBody.textContent = c.proposed_redline || c.original_quote || "";
+          }
+          diffSection.append(diffHeader, diffBody);
+
+          // Market standard & fallback
+          const metaGrid = el("div", "clause-meta-grid");
+          const ms = el("div", "meta-block");
+          ms.appendChild(el("strong", "", "Market standard"));
+          ms.appendChild(document.createTextNode(c.market_standard || "—"));
+
+          const fb = el("div", "meta-block");
+          fb.appendChild(el("strong", "", "Fallback compromise"));
+          fb.appendChild(document.createTextNode(c.fallback_position || "—"));
+
+          metaGrid.append(ms, fb);
+
+          card.append(head, risk, diffSection, metaGrid);
+          container.appendChild(card);
+        });
+      }
+
+      function renderFairTerms(fairTerms) {
+        const wrap = $("fairTermsContainer");
+        clearEl(wrap);
+        if (!Array.isArray(fairTerms) || !fairTerms.length) return;
+        const box = el("div", "fair-terms-box");
+        box.appendChild(el("h4", "", "Fair terms already in your favor"));
+        const ul = el("ul");
+        fairTerms.forEach((term) => ul.appendChild(el("li", "", term)));
+        box.appendChild(ul);
+        wrap.appendChild(box);
+      }
+
+      function renderEmail(data) {
+        $("emailSubjectText").textContent = data.email_subject || "(No subject)";
+        $("emailBody").textContent = data.negotiation_email || "";
+
+        const walkWrap = $("walkAwayContainer");
+        clearEl(walkWrap);
+        const triggers = Array.isArray(data.walk_away_triggers) ? data.walk_away_triggers : [];
+        if (triggers.length) {
+          const box = el("div", "walkaway-box");
+          box.appendChild(el("h4", "", "Walk-away triggers"));
+          const ul = el("ul");
+          triggers.forEach((t) => ul.appendChild(el("li", "", t)));
+          box.appendChild(ul);
+          walkWrap.appendChild(box);
+        }
+      }
+
+      function renderReviewTrail(reviews, drafts) {
+        const wrap = $("trailContainer");
+        clearEl(wrap);
+
+        const reviewList = Array.isArray(reviews) ? reviews : [];
+        const draftMap = new Map();
+        (Array.isArray(drafts) ? drafts : []).forEach((d) => draftMap.set(d.revision_number, d));
+
+        if (!reviewList.length) {
+          wrap.appendChild(el("div", "empty-inline", "No review rounds recorded for this analysis."));
+          return;
+        }
+
+        reviewList.forEach((r) => {
+          const card = el("article", "trail-card");
+          const head = el("div", "trail-head");
+          head.appendChild(el("div", "trail-title", `Draft v${r.revision_number}`));
+
+          const badges = el("div", "clause-badges");
+          badges.appendChild(el("span", "badge badge-neutral", `Score ${r.quality_score}/100`));
+          badges.appendChild(
+            el(
+              "span",
+              `badge ${r.approved ? "badge-low" : "badge-medium"}`,
+              r.approved ? "Approved" : "Revised"
+            )
+          );
+          if (r.deterministic_override) {
+            badges.appendChild(el("span", "badge badge-info", "Length guard applied"));
+          }
+          head.appendChild(badges);
+          card.appendChild(head);
+
+          const issues = Array.isArray(r.issues_found) ? r.issues_found : [];
+          if (issues.length) {
+            const sec = el("div", "trail-section");
+            sec.appendChild(el("strong", "", "Issues flagged: "));
+            const ul = el("ul");
+            issues.forEach((i) => ul.appendChild(el("li", "", i)));
+            sec.appendChild(ul);
+            card.appendChild(sec);
+          } else {
+            card.appendChild(el("div", "trail-section", "Passed all coverage, tone, grounding, and actionability checks."));
+          }
+
+          if (r.revision_instructions) {
+            const inst = el("div", "trail-section");
+            inst.appendChild(el("strong", "", "Revision guidance: "));
+            inst.appendChild(document.createTextNode(r.revision_instructions));
+            card.appendChild(inst);
+          }
+
+          const draft = draftMap.get(r.revision_number);
+          if (draft && draft.negotiation_email) {
+            const details = el("details", "draft-details");
+            details.appendChild(el("summary", "", `View Draft v${r.revision_number} email`));
+            details.appendChild(
+              el("div", "draft-preview", `Subject: ${draft.email_subject || ""}\n\n${draft.negotiation_email}`)
+            );
+            card.appendChild(details);
+          }
+
+          wrap.appendChild(card);
+        });
+      }
+
+      function renderTelemetry(data) {
+        const meta = data.metadata || {};
+        const f = meta.finops || {};
+        const workerTok = (Number(f.worker_input_tokens) || 0) + (Number(f.worker_output_tokens) || 0);
+        const reasoningTok = (Number(f.reasoning_input_tokens) || 0) + (Number(f.reasoning_output_tokens) || 0);
+        const totalTok = Number(f.total_tokens) || (workerTok + reasoningTok);
+        const workerPct = typeof f.worker_token_share_pct === "number"
+          ? Math.max(0, Math.min(100, f.worker_token_share_pct))
+          : (totalTok > 0 ? Math.round((workerTok / totalTok) * 1000) / 10 : 0);
+        const reasoningPct = totalTok > 0 ? Math.max(0, Math.round((100 - workerPct) * 10) / 10) : 0;
+
+        $("telemetryHeadline").textContent =
+          `${f.total_llm_calls ?? 0} calls · ${totalTok.toLocaleString()} tokens · ${workerPct}% offloaded to worker tier`;
+
+        $("workerShareBar").style.width = `${workerPct}%`;
+        $("reasoningShareBar").style.width = `${reasoningPct}%`;
+
+        const legend = $("telemetryLegend");
+        clearEl(legend);
+        const items = [
+          `Worker (${f.worker_tier_model || "—"}): ${workerTok.toLocaleString()} tok`,
+          `Reasoning (${f.reasoning_tier_model || "—"}): ${reasoningTok.toLocaleString()} tok`,
+          `Source: ${meta.cached ? "Cached hit" : "Fresh run"}`,
+          `PII scrubbed: ${meta.pii_redacted_count ?? 0}`,
+        ];
+        items.forEach((text) => legend.appendChild(el("span", "", text)));
+
+        $("disclaimerText").textContent = data.disclaimer || "Informational AI contract risk analysis only — not legal advice.";
+        const reqBtn = $("reqIdBtn");
+        reqBtn.textContent = data.request_id ? `ID: ${data.request_id}` : "";
+        reqBtn.classList.toggle("hidden", !data.request_id);
+      }
+
+      function renderReport(data) {
+        latestReport = data;
+        selectedSeverity = "ALL";
+
+        $("emptyState").classList.add("hidden");
+        $("resultsContainer").classList.remove("hidden");
+
+        // Summary & KPIs
+        const verdict = VERDICT_META[data.verdict] || { label: String(data.verdict || "").replaceAll("_", " "), cls: "badge-neutral", color: "var(--accent)" };
+        const badge = $("verdictBadge");
+        badge.className = `badge ${verdict.cls}`;
+        badge.textContent = verdict.label;
+
+        $("execSummary").textContent = data.executive_summary || "";
+
+        const riskScore = Math.max(0, Math.min(100, Number(data.risk_score) || 0));
+        $("kpiRisk").textContent = `${riskScore}/100`;
+        const meter = $("riskMeter");
+        meter.style.width = `${riskScore}%`;
+        meter.style.background = verdict.color;
+
+        const levScore = Math.max(0, Math.min(100, Number(data.leverage_score) || 0));
+        $("kpiLeverage").textContent = `${levScore}/100`;
+        $("kpiLeverageSub").textContent = levScore >= 70 ? "High flexibility" : levScore >= 45 ? "Moderate" : "Constrained";
+
+        const clauses = Array.isArray(data.audited_clauses) ? data.audited_clauses : [];
+        const groundedCount = clauses.filter((c) => c.quote_grounded).length;
+        $("kpiClauses").textContent = String(clauses.length);
+        $("kpiGroundedSub").textContent = clauses.length ? `${groundedCount}/${clauses.length} quotes verified` : "Clean contract";
+
+        const meta = data.metadata || {};
+        const cycles = meta.reflection_cycles ?? (Array.isArray(data.critic_reviews) ? data.critic_reviews.length : 0);
+        $("kpiRevisions").textContent = String(cycles);
+        $("kpiLatencySub").textContent = meta.cached ? "Served from cache" : `${((Number(meta.latency_ms) || 0) / 1000).toFixed(1)}s total`;
+
+        // Tab counts
+        $("count-redlines").textContent = String(clauses.length);
+        const reviews = Array.isArray(data.critic_reviews) ? data.critic_reviews : [];
+        $("count-trail").textContent = String(reviews.length);
+
+        renderBanners(data);
+        renderClauses(clauses);
+        renderFairTerms(data.fair_terms_noted);
+        renderEmail(data);
+        renderReviewTrail(reviews, data.draft_history);
+        renderTelemetry(data);
+
+        activateTab("redlines");
+      }
+
+      // Robust SSE Parser (handles CRLF, split chunks, multi-line data:, EOF buffer flush)
+      function parseSSEFrame(rawFrame) {
+        let eventName = "message";
+        const dataLines = [];
+        for (const line of rawFrame.split("\n")) {
+          if (!line || line.startsWith(":")) continue;
+          if (line.startsWith("event:")) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            const val = line.slice(5);
+            dataLines.push(val.startsWith(" ") ? val.slice(1) : val);
+          }
+        }
+        if (!dataLines.length) return null;
+        return { eventName, dataStr: dataLines.join("\n") };
+      }
+
+      function handleSSEEvent(eventName, dataStr, state) {
+        let payload;
+        try {
+          payload = JSON.parse(dataStr);
+        } catch {
+          throw new Error("Received an unreadable response chunk from the server.");
+        }
+
+        if (eventName === "stage") {
+          markStep(payload.stage);
+          const isWarn = payload.stage === "worker_warning";
+          appendLog(payload.stage, payload.detail || "", isWarn ? "warn" : "");
+          if (payload.detail) $("progressTitle").textContent = payload.detail;
+        } else if (eventName === "complete") {
+          state.completed = true;
+          completeAllSteps();
+          stopTimer();
+          $("progressSpinner").classList.add("hidden");
+          const secs = ((performance.now() - streamStartedAt) / 1000).toFixed(1);
+          $("progressTitle").textContent = payload.metadata && payload.metadata.cached
+            ? `Served instant cached report (${secs}s)`
+            : `Analysis complete (${secs}s)`;
+          $("logSummary").textContent = "View pipeline activity log";
+          $("logDetails").open = false;
+          appendLog("done", "Report ready.");
+          renderReport(payload);
+        } else if (eventName === "error") {
+          state.errored = true;
+          const err = new Error(payload.detail || "Analysis failed upstream.");
+          err.status = payload.status || 500;
+          throw err;
+        }
+      }
+
+      // Form Submission
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (activeController) return;
+
+        hideError();
+        const payload = validateForm();
+        if (!payload) return;
+
+        // Prepare live progress state cleanly
+        $("emptyState").classList.add("hidden");
+        $("resultsContainer").classList.add("hidden");
+        $("progressCard").classList.remove("hidden");
+        $("progressSpinner").classList.remove("hidden");
+        $("progressTitle").textContent = "Starting contract review…";
+        $("logSummary").textContent = "Live activity log";
+        $("logDetails").open = true;
+        clearEl($("logList"));
+        resetStepper();
+        startTimer();
+
+        const controller = new AbortController();
+        activeController = controller;
+        setRunningUI(true);
+
+        const streamState = { completed: false, errored: false };
+
+        try {
+          const res = await fetch("/api/v1/analyze/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
+
+          if (!res.ok) {
+            const body = await res.json().catch(() => null);
+            const formatted = formatHttpError(res.status, body, res.headers.get("Retry-After"));
+            stopTimer();
+            $("progressCard").classList.add("hidden");
+            showError(formatted.title, formatted.detail);
+            if (!latestReport) $("emptyState").classList.remove("hidden");
+            else $("resultsContainer").classList.remove("hidden");
+            return;
+          }
+
+          if (!res.body) {
+            throw new Error("Streaming is not supported by this browser.");
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+            const frames = buffer.split("\n\n");
+            buffer = frames.pop() || "";
+
+            for (const raw of frames) {
+              const parsed = parseSSEFrame(raw);
+              if (parsed) handleSSEEvent(parsed.eventName, parsed.dataStr, streamState);
+            }
+          }
+
+          // Flush any trailing frame left without closing blank line
+          const tail = (buffer + decoder.decode()).replace(/\r\n/g, "\n").trim();
+          if (tail && !streamState.completed && !streamState.errored) {
+            const parsed = parseSSEFrame(tail);
+            if (parsed) handleSSEEvent(parsed.eventName, parsed.dataStr, streamState);
+          }
+
+          if (!streamState.completed && !streamState.errored) {
+            throw new Error("The stream ended unexpectedly before finishing. Please try again.");
+          }
+        } catch (err) {
+          stopTimer();
+          $("progressSpinner").classList.add("hidden");
+
+          if (err && err.name === "AbortError") {
+            $("progressTitle").textContent = "Analysis cancelled.";
+            appendLog("cancelled", "Stopped by user.", "warn");
+            $("logDetails").open = false;
+            if (!latestReport) $("emptyState").classList.remove("hidden");
+            else $("resultsContainer").classList.remove("hidden");
+          } else {
+            const msg = err && err.message ? err.message : "Network error. Confirm the server is running and retry.";
+            appendLog("error", msg, "err");
+            $("progressTitle").textContent = "Analysis stopped with an error.";
+            showError("Analysis failed", msg);
+            if (!latestReport) $("emptyState").classList.remove("hidden");
+          }
+        } finally {
+          if (activeController === controller) {
+            activeController = null;
+          }
+          setRunningUI(false);
+        }
+      });
+
+      // Cancel running stream
+      cancelBtn.addEventListener("click", () => {
+        if (activeController) activeController.abort();
+      });
+
+      // Clear form & view cleanly
+      clearBtn.addEventListener("click", () => {
+        if (activeController) activeController.abort();
+        form.reset();
+        titleInput.value = "Independent Contractor Agreement";
+        typeSelect.value = "FREELANCE_MSA";
+        roleInput.value = "Freelance AI Engineer";
+        jurisdictionInput.value = "US / International Commercial Standard";
+        textInput.value = "";
+        setStance("FIRM");
+        setFieldError("err_contract_title", titleInput, "");
+        setFieldError("err_user_role", roleInput, "");
+        setFieldError("err_jurisdiction", jurisdictionInput, "");
+        setFieldError("err_contract_text", textInput, "");
+        updateTextStats();
+        hideError();
+        stopTimer();
+        latestReport = null;
+        selectedSeverity = "ALL";
+        $("progressCard").classList.add("hidden");
+        $("resultsContainer").classList.add("hidden");
+        $("emptyState").classList.remove("hidden");
+      });
+
+      // Sample loaders
+      function loadSample(key) {
+        const s = SAMPLES[key];
+        if (!s) return;
+        if (activeController) activeController.abort();
+        titleInput.value = s.title;
+        typeSelect.value = s.type;
+        roleInput.value = s.role;
+        jurisdictionInput.value = s.jurisdiction;
+        textInput.value = s.text;
+        setStance(s.stance);
+        setFieldError("err_contract_title", titleInput, "");
+        setFieldError("err_user_role", roleInput, "");
+        setFieldError("err_jurisdiction", jurisdictionInput, "");
+        setFieldError("err_contract_text", textInput, "");
+        updateTextStats();
+        hideError();
+        textInput.focus();
+      }
+
+      $("btnSampleFreelance").addEventListener("click", () => loadSample("freelance"));
+      $("btnSampleLease").addEventListener("click", () => loadSample("lease"));
+      $("btnSampleFair").addEventListener("click", () => loadSample("fair"));
+
+      // Email & Request ID actions
+      $("btnCopySubject").addEventListener("click", () => {
+        if (latestReport) copyText(latestReport.email_subject || "", "Subject copied");
+      });
+
+      $("btnCopyEmail").addEventListener("click", () => {
+        if (!latestReport) return;
+        const full = `Subject: ${latestReport.email_subject || ""}\n\n${latestReport.negotiation_email || ""}`;
+        copyText(full, "Email copied to clipboard");
+      });
+
+      $("btnDownloadEmail").addEventListener("click", () => {
+        if (!latestReport) return;
+        const full = `Subject: ${latestReport.email_subject || ""}\n\n${latestReport.negotiation_email || ""}\n`;
+        downloadTextFile(safeFilename(titleInput.value), full);
+      });
+
+      $("reqIdBtn").addEventListener("click", () => {
+        if (latestReport && latestReport.request_id) {
+          copyText(latestReport.request_id, "Request ID copied");
+        }
+      });
+
+      // Init
+      updateTextStats();
+      checkReadiness();
+    })();
+  </script>
+</body>
+</html>
